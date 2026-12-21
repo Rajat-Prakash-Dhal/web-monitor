@@ -8,7 +8,7 @@ enabled = false
 [[d1_databases]]
 binding = "DB"
 database_name = "pulse"
-database_id = "REPLACE_WITH_D1_ID"
+database_id = "fbe7d285-3e95-44f6-a599-9e9cf56324cb"
 migrations_dir = "migrations"
 
 [triggers]
