@@ -1,28 +1,26 @@
-# Pulse V2.5 verification record
+# Pulse V2.6 verification record
 
-21 December 2026. Node v24.24.0. No deployment, Git push, cloud account changes or paid service activation.
+21 December 2026 · Node v24.24.0. No production deployment, Git push or paid service activation.
 
-## Automated regression checks
+## Automated regression
 
-- npm test: **37 passed, 0 failed, 0 skipped** (33 existing plus 4 new).
-- npm run build: **passed** (TypeScript and Vite 6.4.6, 1,582 transformed modules).
-- New provider summary tests: distinct operational and valid-feed counts, outages and maintenance, partial/missing/duplicate/unsupported and stale feed statuses.
-- New D1 integration test: an existing GitHub independent probe is paused with history intact, all six official feeds continue, no independent probe is sent, and enabling an approved portfolio target yields a real scheduled report.
-- Existing quota, redirect, SSRF validation, scheduler, incident, persistence, retention and visitor history tests pass.
+- `npm test`: **43 passed, 0 failed, 0 skipped** (37 prior tests + six new tests).
+- `npm run build`: **passed** (TypeScript and Vite 6.4.6, 1,583 transformed modules).
+- New assertion tests: exact expected HTTP status, inclusive 1,500 ms timing boundary, required JSON fields and allowed indicator values, malformed JSON, unavailable/oversized body, no response, non-2xx status, single request per feed, reported outage independent of assertion success, changed failure transitions and skip-aware recovery.
+- New D1 integration test: existing provider payload retains latest reports, dashboard exposes the report without a new API route, repeated identical failures do not spam logs, recovered assertions emit a log event, no false outage and no additional scheduled requests.
+- Existing scheduler quota, statement caps, incidents, retention, CORS, quick check safety, local Worker bundle, visitor analytics and provider summary tests pass.
 
-## Browser smoke checks
+## Browser smoke test
 
-Chromium/Playwright with deterministic mocked API responses (not actual website measurements).
+Chromium + Playwright, deterministic mocked dashboard data (not live website measurements).
 
-- Default and old Overview routes, sidebar order, accessible GitHub link, all pages and Incident Sandbox navigation.
-- Test your site has no Scheduled endpoints panel or coverage footnote even with an old independent monitor present in the snapshot.
-- Popular Sites Uptime shows 5/6 operational, 1 degraded, 0 outages, 0 unknown, 6/6 valid in a controlled fixture. Opening the summary page added zero API requests; stale refresh produced 0/6 operational, 6 unknown and 0/6 valid.
-- Manual analytics: one actual observation displayed directly, two observations plotted by check number, no daily/date uptime charts, local CSV export, print stylesheet and saved observations across reload.
-- Portfolio Demo is available with no server report calls. When a live portfolio appears in the snapshot, its tab activates and loads only the portfolio report on demand. No generic scheduled analytics tab.
-- Desktop and 320px mobile checked without horizontal page overflow or runtime JavaScript errors. Native Print / Save as PDF dialog was not separately exercised.
+- Test reports navigation, all six provider sections, passed/failed/skipped totals, filter and search, working JSON export.
+- Stale and missing runs excluded from fresh totals. Stale overall snapshot resets fresh counts.
+- Opening the report page sends zero additional API requests relative to the existing dashboard polling.
+- Desktop and 320px mobile layouts tested; no horizontal document overflow or runtime JavaScript errors. Assertion details use stacked mobile rows.
 
-## Scope
+## Limits and deployment
 
-No new dependencies, database migration, API Worker changes or deployment config changes. Six official provider feeds, shared outbound quota, normal snapshot polling and all scheduling safeguards remain unchanged. The independent target list is empty by default. Existing independent target records are retained under normal retention. Production quota enforcement and actual service health were not tested against Cloudflare.
+No migration, dependency, target configuration, schedule, API Worker or environment changes. Body assertions apply only to existing official JSON provider feeds; manual HEAD and independent portfolio probes are unchanged. Only latest results retained, with failure transition logs under existing retention. Production Worker CPU, D1 storage and free-plan quotas were not measured; check those after deploying the monitor Worker and frontend. No Cloudflare actions were performed.
 
-See README.md for safe update-only ZIP extraction, local verification and monitor Worker/frontend redeployment instructions.
+See README.md for the upgrade commands.

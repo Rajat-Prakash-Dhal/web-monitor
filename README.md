@@ -1,23 +1,23 @@
-# Pulse 2.5 — Monitoring & Incident Logging
+# Pulse 2.6 — Monitoring, Incident Logging & API Assertions
 
 A lightweight operations console for provider-reported service health, independent HTTP observations, incident lifecycle, logs, and availability reports. The original Pulse V1/V2-preview dashboard design is preserved. V2 replaces the old Node HTTP/SQLite application with Cloudflare Workers and D1; local development uses the same Worker logic and a persistent D1 emulator.
 
 **No Cloudflare account is needed to develop or test locally. No production resources were created or paid services enabled by this update.**
 
-## Upgrade from V2.4 — frontend and monitoring Worker
+## Upgrade from V2.5 — frontend and monitoring Worker
 
-This update ZIP layers onto the complete V2.3 project with the V2.4 update already applied. Stop the dev server (Ctrl+C). Download the update ZIP into Downloads. On macOS, use Terminal rather than replacing whole folders in Finder. Change the project path below if necessary:
+This update ZIP layers onto the V2.5 project. Both V2.4 and V2.5 updates must already be applied if starting from the V2.3 full ZIP. Stop the dev server (Ctrl+C). Download the update ZIP into Downloads. On macOS, use Terminal rather than replacing whole folders in Finder. Change the project path below if necessary:
 
 ```bash
 cd "$HOME/Downloads/pulse 2" &&
 test -f package.json && test -f src/history.mjs && test -f cloud/wrangler.monitor.toml &&
-unzip -l "$HOME/Downloads/pulse-v2.5-update.zip"
+unzip -l "$HOME/Downloads/pulse-v2.6-update.zip"
 ```
 
-Verify the listed files and your project location. Back up the project first (or commit your existing changes locally). If you have other approved scheduled targets, save their entries before extracting; V2.5 intentionally replaces `cloud/targets.mjs` with an empty default configuration and a commented portfolio example.
+Verify the listed files and your project location. Back up the project first (or commit your existing changes locally). V2.6 does not replace your configured targets or Wrangler TOMLs.
 
 ```bash
-unzip -o "$HOME/Downloads/pulse-v2.5-update.zip"
+unzip -o "$HOME/Downloads/pulse-v2.6-update.zip"
 npm ci
 npm test
 npm run build
@@ -38,11 +38,21 @@ npx wrangler pages deploy dist --project-name web-monitor --branch main
 
 Before building, ensure your existing production Vite environment specifies the correct `VITE_API_URL` (your deployed API Worker HTTPS origin, without /api). If the production environment is not configured, set it first. These are instructions for you; this release has not deployed anything or pushed to GitHub.
 
-After the next successful scheduler tick, the removed independent GitHub Status API target is paused; existing samples remain subject to normal retention, and any open independent incident is discontinued (not recovered). The six official provider feeds still run, including GitHub. The new Popular Sites Uptime summary is computed solely from the existing dashboard snapshot; no additional requests or database writes. Missing, failed and stale status feeds count as Unknown; maintenance is valid provider data, not operational or an outage. Test your site no longer shows the Scheduled endpoints panel or footnote. Analytics has only My websites and Portfolio Demo / Portfolio (live).
+### V2.6 API health assertions
+
+- Reuses each of the six existing official provider summary requests: expected HTTP 200, response-header time at most 1,500 ms, and a JSON contract requiring a recognized `status.indicator` plus a string `status.description`.
+- Results are PASS, FAIL or SKIPPED. No response fails the status check and skips latency/body; a non-2xx skips the body check. Malformed JSON or missing/invalid required fields fail the body check. A body above the existing 512,000-byte cap or unavailable body is skipped. The response-time measurement ends when headers reach the Worker, not after body download.
+- Assertion outcomes are independent from official service health: a valid feed reporting an outage can pass all API assertions. A slow feed or invalid required description does not itself open a service incident.
+- Test reports shows the latest execution per provider with timestamp, expected/actual values, outcome, summary counts, provider search and result filters. JSON export uses the currently loaded snapshot; no further request. Reports are not historical test suites. Old/missing executions are labelled and excluded from fresh totals. Results may be delayed by the existing scheduled interval and snapshot refresh.
+- The latest assertion metadata lives inside the existing provider JSON payload and dashboard snapshot. No raw response body, new table, schema migration, additional scheduled requests or increased maximum SQL statement budget. System logs record changed failure sets or clearance, sharing the existing single log slot per provider. Log retention remains seven days.
+- Manual Test your site still uses HEAD checks and no JSON assertions. Independent portfolio website probes and their analytics are unchanged; the Test reports page is for official JSON feeds only. Existing provider uptime, incident sandbox, visitor data and demo are preserved.
+- Six feeds checked every five minutes imply approximately 1,728 feed requests/day and 5,184 logical assertions/day at normal cadence: **zero incremental scheduled requests**. The same query/write reservation limits apply; assertion transitions can use the previously reserved log slot more often. Actual Worker CPU and D1 storage/write metrics must be checked on your Free-plan account after deployment; local tests don't prove production quota compliance.
+
+After redeploying the monitor Worker, wait until all six existing feeds have refreshed and the dashboard snapshot has updated. The existing API Worker returns the snapshot JSON transparently; do not redeploy it solely for this update. Verify the new reports and logs before relying on them. Roll back by restoring the old source files and redeploying the monitor/frontend; no schema rollback is required.
 
 ### New visitor experience
 
-- Test your site is the landing page (including old Overview bookmarks). Sidebar order: Test your site, Analytics, Popular Sites Uptime, Incidents, System logs. Incident sandbox remains under Test Environment. No automatic www prefix. Redirect chain, final status and per-hop quota accounting are unchanged. Popular Sites Uptime shows official provider-reported health, not independently measured uptime.
+- Test your site is the landing page (including old Overview bookmarks). Sidebar order: Test your site, Analytics, Popular Sites Uptime, Test reports, Incidents, System logs. Incident sandbox remains under Test Environment. No automatic www prefix. Redirect chain, final status and per-hop quota accounting are unchanged. Popular Sites Uptime shows official provider-reported health, not independently measured uptime.
 - The GitHub link in the shared header opens the source repository in a new tab. It defaults to https://github.com/Rajat-Prakash-Dhal/web-monitor. To customize it, set the public build-time variable `VITE_REPOSITORY_URL` in your existing Vite environment file (e.g. `.env.production`) to an HTTPS github.com URL and rebuild. Do not replace your existing environment file with the example.
 - Browser-local summaries record successful API returns, including inconclusive network/redirect results. Rejected requests (validation/cooldown/quota/API errors) are not observations. Only summary data is persisted, not full redirect chains. Switch saved domains without sending a request. The last full request chain is shown for the current check.
 - History uses localStorage, restricted to 10 domains and 100 recent observations per domain, at most 30 days old. Oldest domains/samples are evicted; storage access errors fall back to memory. History is per browser/origin, not synced, and can be cleared in Analytics. Browser data clearing removes it.

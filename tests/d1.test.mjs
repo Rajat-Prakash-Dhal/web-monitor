@@ -118,3 +118,24 @@ test('V2.5 default configuration retires temporary GitHub probe, retains officia
  const live=await get(env,'/api/dashboard',start+4*MIN);assert.equal(live.monitors[0].id,'portfolio');assert.equal(live.monitors[0].status,'up');
  const report=await get(env,'/api/profile/portfolio',start+4*MIN);assert.equal(report.history.length,1);
 });
+
+test('latest API assertion report is persisted in existing provider payload; failures log once without changing outage state',async t=>{
+ const env=await setup(t);let calls=0;
+ const bad=async()=>{calls++;return json({status:{indicator:'none'}})};
+ const initial=await tick(env,{now:start,fetcher:bad,list:[]});
+ assert.equal(calls,initial.feeds);
+ let s=await get(env,'/api/dashboard',start);
+ const p=s.services.find(p=>p.assertions);
+ assert.ok(p);assert.equal(p.status,'up');assert.equal(p.assertions.tests[2].result,'FAIL');assert.equal(s.activeCount,0);
+ const raw=await env.DB.prepare('SELECT payload FROM providers WHERE id=?').bind(p.id).first();
+ assert.equal(JSON.parse(raw.payload).assertions.checkedAt,start);
+ const getLogs=async()=> (await get(env,'/api/logs',start+2*MIN)).items.filter(l=>l.source===p.name && l.message.includes('API assertion'));
+ assert.equal((await getLogs()).length,1);
+ const force=async now=>{await env.DB.prepare('UPDATE providers SET next_due=? WHERE id=?').bind(now,p.id).run();await env.DB.prepare('UPDATE providers SET next_due=? WHERE id<>?').bind(now+100*MIN,p.id).run()};
+ await force(start+MIN);await tick(env,{now:start+MIN,fetcher:bad,list:[]});assert.equal((await getLogs()).length,1);
+ await force(start+2*MIN);await tick(env,{now:start+2*MIN,fetcher:fixture(),list:[]});
+ s=await get(env,'/api/dashboard',start+2*MIN);
+ assert.equal(s.services.find(x=>x.id===p.id).assertions.tests[2].result,'PASS');
+ assert.ok((await getLogs()).some(l=>l.message.includes('cleared')));
+ assert.equal(s.activeCount,0);
+});

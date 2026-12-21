@@ -1,3 +1,4 @@
+import {assertionEvent,failedAssertions} from './assertions.mjs';
 import {targets} from './targets.mjs';
 import {MIN,HOUR,DAY,LIMITS,providers,initialProvider,validateTargets,probe,providerProbe,transition,available} from './core.mjs';
 import {stmt,rows,first,run,log,aggregate} from './db.mjs';
@@ -42,7 +43,13 @@ async function feedOne(db,row,now,fetcher){
  const fresh=await providerProbe(p,fetcher,now),old=row.payload?JSON.parse(row.payload):initialProvider(p);
  if(fresh.status==='unknown'){fresh.lastSuccess=old.lastSuccess;fresh.incidents=old.incidents||[];fresh.components=old.components||[];}
  const batch=[stmt(db,'UPDATE providers SET next_due=?,payload=?,updated=? WHERE id=?',now+5*MIN,JSON.stringify(fresh),now,p.id)];
- if(fresh.status!==old.status)batch.push(log(db,now,fresh.status==='up'?'INFO':'WARN',p.name,fresh.description));
+ const assertionChange=assertionEvent(old.assertions,fresh.assertions);
+ // Keep the original maximum of one log statement per feed; log only changes.
+ if(fresh.status!==old.status||assertionChange){
+  const warning=fresh.status!=='up'||failedAssertions(fresh.assertions).length>0||(assertionChange?.includes('skipped')??false);
+  const message=[fresh.status!==old.status?fresh.description:null,assertionChange].filter(Boolean).join(' · ');
+  batch.push(log(db,now,warning?'WARN':'INFO',p.name,message));
+ }
  // Provider status transition incident, deliberately separate from independent checks.
  const open=await first(db,"SELECT * FROM incidents WHERE monitor_id=? AND kind='provider' AND resolved IS NULL LIMIT 1",p.id);
  if(fresh.status==='provider_outage'||fresh.status==='degraded'){

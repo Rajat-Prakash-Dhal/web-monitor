@@ -1,3 +1,4 @@
+import {feedAssertions,FEED_BODY_LIMIT} from './assertions.mjs';
 export const MIN=60000,HOUR=60*MIN,DAY=24*HOUR;
 export const LIMITS={monitors:20,customBatch:5,providerBatch:2,budget:80000,rawDays:30,hourlyDays:90,dailyDays:365,logDays:7,incidentDays:365};
 export const providers=[
@@ -67,15 +68,29 @@ export function parseProvider(p,j,now){
  return {...p,status:({none:'up',minor:'degraded',major:'provider_outage',critical:'provider_outage',maintenance:'maintenance'})[indicator],description:str(j.status.description),lastSuccess:now,updated:now,incidents,components};
 }
 export async function providerProbe(p,fetcher=fetch,now=Date.now()){
+ const start=Date.now();
+ let code=null,ms=null,json=null,bodyState='not_read';
+ const report=()=>feedAssertions({code,ms,json,bodyState,checkedAt:now});
  try{
   const r=await fetcher(p.host+'/api/v2/summary.json',{redirect:'manual',signal:AbortSignal.timeout(8000),headers:{Accept:'application/json'}});
-  if(!r.ok)throw Error('HTTP '+r.status);
-  // Bound payload size before JSON parsing.
+  code=r.status;ms=Math.max(0,Date.now()-start);
+  if(!r.ok){await r.body?.cancel().catch(()=>{});throw Error('HTTP '+r.status);}
+  // Use the existing bounded read and JSON parse for both status and assertions.
+  bodyState='unavailable';
   const reader=r.body?.getReader();if(!reader)throw Error('Empty feed');
-  const parts=[];let size=0;while(true){const {value,done}=await reader.read();if(done)break;size+=value.length;if(size>512000){await reader.cancel();throw Error('Feed too large');}parts.push(value);}
+  const parts=[];let size=0;
+  try{
+   while(true){const {value,done}=await reader.read();if(done)break;size+=value.length;if(size>FEED_BODY_LIMIT){bodyState='too_large';await reader.cancel();throw Error('Feed too large');}parts.push(value);}
+  }finally{reader.releaseLock();}
   const bytes=new Uint8Array(size);let off=0;for(const chunk of parts){bytes.set(chunk,off);off+=chunk.length;}
-  return parseProvider(p,JSON.parse(new TextDecoder().decode(bytes)),now);
- }catch(error){console.error('[Provider probe]',p.name,error);return {...initialProvider(p),updated:now,description:'Provider feed unavailable; no outage inferred'};}
+  bodyState='invalid';
+  json=JSON.parse(new TextDecoder().decode(bytes));
+  bodyState='parsed';
+  return {...parseProvider(p,json,now),assertions:report()};
+ }catch(error){
+  console.error('[Provider probe]',p.name,error);
+  return {...initialProvider(p),updated:now,description:'Provider feed unavailable; no outage inferred',assertions:report()};
+ }
 }
 export function markFresh(snapshot,now=Date.now()){
  const age=now-(snapshot.heartbeat?.last_completed||0);
