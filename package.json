@@ -1,0 +1,32 @@
+{
+  "name": "pulse-monitoring",
+  "version": "2.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "tsc -b && vite build",
+    "test": "node --test tests/*.test.mjs",
+    "db:local": "wrangler d1 migrations apply pulse --local --config cloud/wrangler.local.toml",
+    "dev:worker": "wrangler dev --local --config cloud/wrangler.local.toml --ip 127.0.0.1 --port 4174 --test-scheduled",
+    "test:worker": "node --test tests/d1.test.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "~5.7.3",
+    "vite": "^6.0.5",
+    "wrangler": "4.176.0",
+    "miniflare": "5.20261216.0",
+    "esbuild": "0.25.12"
+  }
+}

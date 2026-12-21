@@ -1,0 +1,2 @@
+# No local secrets required for Pulse's read-only public API.
+# Never put credentials in VITE_* variables.

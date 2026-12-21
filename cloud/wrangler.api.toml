@@ -1,0 +1,16 @@
+name = "pulse-api"
+main = "api.mjs"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["global_fetch_strictly_public"]
+workers_dev = true
+[observability]
+enabled = false
+[[d1_databases]]
+binding = "DB"
+database_name = "pulse"
+database_id = "REPLACE_WITH_D1_ID"
+migrations_dir = "migrations"
+
+[vars]
+FRONTEND_ORIGIN = "https://REPLACE.pages.dev"
+QUICK_CHECK_MODE = "public"
