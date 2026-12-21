@@ -1,0 +1,17 @@
+export type Sample={ts:number;status:string;code:number|null;ms:number;complete:boolean;redirects:number;requestsUsed:number;detail:string};
+export type History=Record<string,Sample[]>;
+export type Summary={total:number;valid:number;reachable:number;failed:number;unknown:number;availability:number|null;min:number|null;max:number|null;average:number|null;median:number|null;p95:number|null};
+export const HISTORY_KEY:string, DAY:number, MAX_SITES:number, MAX_SAMPLES:number, RETENTION:number, PORTFOLIO_MONITOR_ID:string;
+export function cleanSample(s:unknown,now?:number):Sample|null;
+export function pruneHistory(value:unknown,now?:number):History;
+export function readHistory(storage:Storage,now?:number):History;
+export function saveHistory(storage:Storage,history:History,now?:number):boolean;
+export function recordCheck(history:History,result:unknown,now?:number):{history:History;host:string|null};
+export function outcome(s:Sample):'unknown'|'reachable'|'failure';
+export function summarize(rows:Sample[]):Summary;
+export function filterRows(rows:Sample[],days:number,now?:number):Sample[];
+export function dailyRows(rows:Sample[],days:number,now?:number):(Summary&{ts:number})[];
+export function codeGroups(rows:Sample[]):[string,number][];
+export function latencyGroups(rows:Sample[]):[string,number][];
+export function demoRows(now?:number):Sample[];
+export function toCSV(rows:Sample[],source:string,site:string):string;

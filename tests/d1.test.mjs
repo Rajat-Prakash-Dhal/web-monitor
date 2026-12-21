@@ -99,3 +99,22 @@ test('removed monitors discontinue open incidents without claiming recovery',asy
  const s=await get(env,'/api/dashboard',start+3*MIN);assert.equal(s.activeCount,0);assert.equal(s.monitors.length,0);
  const i=(await get(env,'/api/incidents',start+3*MIN)).items[0];assert.equal(i.status,'discontinued');assert.match(i.summary,/recovery not verified/);assert.ok(i.resolved);
 });
+
+test('V2.5 default configuration retires temporary GitHub probe, retains official feeds and allows future portfolio',async t=>{
+ const {targets}=await import('../cloud/targets.mjs');
+ assert.deepEqual(targets,[]);
+ const env=await setup(t);
+ const old=[{id:'github-status-api',name:'GitHub Status API',url:'https://www.githubstatus.com/api/v2/status.json'}];
+ await tick(env,{now:start,fetcher:fixture(),list:old});
+ const calls=[];const fetcher=async u=>{calls.push(u);return fixture()(u)};
+ for(let i=1;i<=3;i++){const result=await tick(env,{now:start+i*MIN,fetcher});assert.equal(result.checked,0);}
+ assert.ok(calls.length>0);assert.ok(calls.every(u=>u.endsWith('summary.json')));
+ const snapshot=await get(env,'/api/dashboard',start+3*MIN);assert.equal(snapshot.monitors.length,0);
+ assert.equal(snapshot.services.length,6);assert.ok(snapshot.services.every(p=>p.status==='up'));
+ assert.equal((await env.DB.prepare('SELECT paused FROM monitors WHERE id=?').bind(old[0].id).first()).paused,1);
+ assert.equal((await env.DB.prepare('SELECT COUNT(*) n FROM checks WHERE monitor_id=?').bind(old[0].id).first()).n,1);
+ const portfolio=[{id:'portfolio',name:'Future Portfolio',url:'https://example.com/'}];
+ await tick(env,{now:start+4*MIN,fetcher,list:portfolio});
+ const live=await get(env,'/api/dashboard',start+4*MIN);assert.equal(live.monitors[0].id,'portfolio');assert.equal(live.monitors[0].status,'up');
+ const report=await get(env,'/api/profile/portfolio',start+4*MIN);assert.equal(report.history.length,1);
+});

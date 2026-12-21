@@ -1,12 +1,64 @@
-# Pulse 2.2 — Monitoring & Incident Logging
+# Pulse 2.5 — Monitoring & Incident Logging
 
 A lightweight operations console for provider-reported service health, independent HTTP observations, incident lifecycle, logs, and availability reports. The original Pulse V1/V2-preview dashboard design is preserved. V2 replaces the old Node HTTP/SQLite application with Cloudflare Workers and D1; local development uses the same Worker logic and a persistent D1 emulator.
 
-**No Cloudflare account is needed to develop or test locally. No production resources have been created or paid services enabled.**
+**No Cloudflare account is needed to develop or test locally. No production resources were created or paid services enabled by this update.**
 
-## Upgrade from Pulse V2.0 or V2.1
+## Upgrade from V2.4 — frontend and monitoring Worker
 
-Stop the old dev server with Ctrl+C. Extract the new ZIP into a new directory and keep your old project as a backup. For this user's previously configured GitHub Status API, the bundled stable ID and URL are unchanged. To preserve other approved monitors, copy their entries from your old cloud/targets.mjs before starting. To preserve local monitoring history, copy the **entire hidden .pulse-local directory** from the old project into the new pulse folder while both servers are stopped. On macOS, Finder Cmd+Shift+. shows hidden files. The default development script applies both idempotent migrations automatically; no database reset is necessary. Do not copy node_modules, dist or stale build artifacts. For an existing cloud installation, apply the D1 migration before updating both Workers and the frontend (see deployment steps). No deployment was performed.
+This update ZIP layers onto the complete V2.3 project with the V2.4 update already applied. Stop the dev server (Ctrl+C). Download the update ZIP into Downloads. On macOS, use Terminal rather than replacing whole folders in Finder. Change the project path below if necessary:
+
+```bash
+cd "$HOME/Downloads/pulse 2" &&
+test -f package.json && test -f src/history.mjs && test -f cloud/wrangler.monitor.toml &&
+unzip -l "$HOME/Downloads/pulse-v2.5-update.zip"
+```
+
+Verify the listed files and your project location. Back up the project first (or commit your existing changes locally). If you have other approved scheduled targets, save their entries before extracting; V2.5 intentionally replaces `cloud/targets.mjs` with an empty default configuration and a commented portfolio example.
+
+```bash
+unzip -o "$HOME/Downloads/pulse-v2.5-update.zip"
+npm ci
+npm test
+npm run build
+npm run dev
+```
+
+Keep the existing `src/` and `cloud/` folders, Wrangler TOMLs, environment files, `.git/`, and `.pulse-local/` data. This archive contains only changed/new files, not entire directories to replace. If you customized the sidebar footer, reapply your wording in `src/main.tsx`.
+
+### Redeploy your existing Cloudflare project (only when ready)
+
+No D1 migration or API Worker redeployment is needed. Stop the local dev server and verify the actual database binding/ID in your existing monitor TOML. Stay on the Free plan. For the existing `web-monitor` Pages project, use:
+
+```bash
+npx wrangler deploy --config cloud/wrangler.monitor.toml
+npm run build
+npx wrangler pages deploy dist --project-name web-monitor --branch main
+```
+
+Before building, ensure your existing production Vite environment specifies the correct `VITE_API_URL` (your deployed API Worker HTTPS origin, without /api). If the production environment is not configured, set it first. These are instructions for you; this release has not deployed anything or pushed to GitHub.
+
+After the next successful scheduler tick, the removed independent GitHub Status API target is paused; existing samples remain subject to normal retention, and any open independent incident is discontinued (not recovered). The six official provider feeds still run, including GitHub. The new Popular Sites Uptime summary is computed solely from the existing dashboard snapshot; no additional requests or database writes. Missing, failed and stale status feeds count as Unknown; maintenance is valid provider data, not operational or an outage. Test your site no longer shows the Scheduled endpoints panel or footnote. Analytics has only My websites and Portfolio Demo / Portfolio (live).
+
+### New visitor experience
+
+- Test your site is the landing page (including old Overview bookmarks). Sidebar order: Test your site, Analytics, Popular Sites Uptime, Incidents, System logs. Incident sandbox remains under Test Environment. No automatic www prefix. Redirect chain, final status and per-hop quota accounting are unchanged. Popular Sites Uptime shows official provider-reported health, not independently measured uptime.
+- The GitHub link in the shared header opens the source repository in a new tab. It defaults to https://github.com/Rajat-Prakash-Dhal/web-monitor. To customize it, set the public build-time variable `VITE_REPOSITORY_URL` in your existing Vite environment file (e.g. `.env.production`) to an HTTPS github.com URL and rebuild. Do not replace your existing environment file with the example.
+- Browser-local summaries record successful API returns, including inconclusive network/redirect results. Rejected requests (validation/cooldown/quota/API errors) are not observations. Only summary data is persisted, not full redirect chains. Switch saved domains without sending a request. The last full request chain is shown for the current check.
+- History uses localStorage, restricted to 10 domains and 100 recent observations per domain, at most 30 days old. Oldest domains/samples are evicted; storage access errors fall back to memory. History is per browser/origin, not synced, and can be cleared in Analytics. Browser data clearing removes it.
+- Analytics: My websites reports only the actual retained manual observations, without date filters, daily uptime charts or historical uptime percentages. It shows latest status/HTTP code, counts, response statistics, response-time observations by check number, HTTP status and latency distributions, expandable sample table, CSV and browser Print/Save as PDF. A single completed check is shown directly instead of a historical chart. 2xx/3xx are reachable, 5xx are HTTP failures, other 4xx and incomplete checks are inconclusive. No uptime is calculated. Completed latency includes the end-to-end redirect chain; P95 uses nearest rank.
+- Portfolio (live), when configured, retains the existing bounded on-demand server reports, including raw/hourly/daily history, date filters and JSON page export. No new network activity is triggered by local charts, exports or switching local websites. Normal dashboard snapshot polling remains unchanged.
+- Portfolio Demo displays a separately labelled, simulated UTC 30-day dataset with five charts, 7/14/30-day date filters and exports; it never writes into browser history or D1 and does not check the expired domain. CSV and printable reports identify simulated data.
+
+### Replace the demo with your future live portfolio
+
+When your actual portfolio is deployed and you own or have permission to monitor the exact HTTPS endpoint, edit `cloud/targets.mjs`: add or replace a trusted entry with stable ID `portfolio`, descriptive name, and the real URL. The ID matches `PORTFOLIO_MONITOR_ID` in `src/history.mjs`; change both if using a different ID. The independent target list is empty by default; add the portfolio as the only target unless you intentionally configure others. The old GitHub target is retired. Verify target URL and current Cloudflare quota headroom first. Redeploy the monitor Worker yourself; the existing dashboard will detect the active portfolio target and show Portfolio (live), using the existing scheduled report API on demand. If the target is absent or paused, the offline demo is shown instead. A stale live target is not silently replaced with simulated data.
+
+No new DB tables, scheduled loops, background visitor probes, dependencies or paid features were added. The existing 100 shared outbound attempts/day interactive quota, 10-second cooldown, five-redirect cap, scheduling and provider feeds remain unchanged. Incoming API invocations and the normal dashboard refresh still use account quotas.
+
+## Historical upgrade from Pulse V2.0 or V2.1
+
+Stop the old dev server with Ctrl+C. Extract the new ZIP into a new directory and keep your old project as a backup. V2.5 retires the previously configured independent GitHub Status API target; the official GitHub feed remains. To preserve other approved monitors, copy their entries from your old cloud/targets.mjs before starting. To preserve local monitoring history, copy the **entire hidden .pulse-local directory** from the old project into the new pulse folder while both servers are stopped. On macOS, Finder Cmd+Shift+. shows hidden files. The default development script applies both idempotent migrations automatically; no database reset is necessary. Do not copy node_modules, dist or stale build artifacts. For an existing cloud installation, apply the D1 migration before updating both Workers and the frontend (see deployment steps). No deployment was performed.
 
 ## 1. Run on your Mac (offline from Cloudflare)
 
@@ -35,7 +87,7 @@ Optional alternative: `npm run db:local`, then `npm run dev:worker` and `npx vit
 
 ### Quick check (redirect support in V2.2)
 
-Open Custom monitors, type a public DNS domain such as `github.com`, and press Check now. The result includes the original domain, final HTTP status and destination (if verified), total elapsed time, redirect count, individual HTTP responses/timings, requests charged to the shared budget, and a single-observation interpretation. It is **not** continuous monitoring, a global outage report or an uptime calculation. HEAD-only means some sites will refuse it even though their GET page works; up to five redirects are followed manually (six outbound attempts maximum). Initial input remains a domain root: no paths, credentials, query strings, IP addresses or custom ports. Redirect destinations may include paths and query strings supplied by the destination server; query values are omitted from the displayed chain. Every destination must be public HTTPS with no credentials, nonstandard port, or IP literal; HTTP downgrades, self-requests, missing locations, loops and excessive chains stop without claiming a final HTTP result. The per-hop timeout is 8 seconds and the chain deadline is 25 seconds (database/runtime overhead may add a small delay). Scheduled monitor redirects remain unfollowed.
+Open Test your site, type a public DNS domain such as `github.com`, and press Check now. The result includes the original domain, final HTTP status and destination (if verified), total elapsed time, redirect count, individual HTTP responses/timings, requests charged to the shared budget, and a single-observation interpretation. It is **not** continuous monitoring, a global outage report or an uptime calculation. HEAD-only means some sites will refuse it even though their GET page works; up to five redirects are followed manually (six outbound attempts maximum). Initial input remains a domain root: no paths, credentials, query strings, IP addresses or custom ports. Redirect destinations may include paths and query strings supplied by the destination server; query values are omitted from the displayed chain. Every destination must be public HTTPS with no credentials, nonstandard port, or IP literal; HTTP downgrades, self-requests, missing locations, loops and excessive chains stop without claiming a final HTTP result. The per-hop timeout is 8 seconds and the chain deadline is 25 seconds (database/runtime overhead may add a small delay). Scheduled monitor redirects remain unfollowed.
 
 The server atomically reserves a shared slot in D1 before **each outbound attempt**: 100 HTTP attempts per UTC day with one new check start every 10 seconds across visitors. Redirect hops do not wait 10 seconds, but each consumes one slot; when the budget runs out or UTC day changes during a chain, it stops with a partial result. Failed attempts consume a slot; malformed or disallowed-origin requests do not. The existing quota table and database migration are compatible with V2.1. No submitted URL, visitor identifier, sample or incident is stored in the database (diagnostic failures may be printed in server logs). No automatic retries. Local checks resolve IPv4 separately for every hop using Node and connect to a vetted public IP with the original TLS server name and certificate verification, preventing DNS rebinding to local services. IPv6-only sites are unsupported locally. Production uses a deployed Worker with the `global_fetch_strictly_public` compatibility flag and Cloudflare's [outbound IP protections](https://developers.cloudflare.com/workers/runtime-apis/fetch/); do not remove the flag, expose the local emulator to the internet or enable quick checks in an unprotected Worker runtime. The public mode is configured only in wrangler.api.toml; disable it by removing QUICK_CHECK_MODE or setting it to disabled. Public traffic, including rejected attempts, can still consume platform requests and D1 read quota, so free-plan limits and abuse monitoring remain necessary. Do not enable a paid plan. For public production use, verify protections in staging and consider Cloudflare rate limiting or Turnstile if abuse develops.
 
@@ -45,11 +97,11 @@ Click the bell to open recent incidents and system activity from the existing ov
 
 ### Scheduled endpoints
 
-Open `cloud/targets.mjs` only when you want to permanently configure scheduled monitoring. The bundled target is the GitHub Status API that worked in V2.0. Replace it with an endpoint you own or have permission to monitor:
+Open `cloud/targets.mjs` only when you want to permanently configure scheduled monitoring. The list is empty by default. For future live portfolio monitoring, add an endpoint you own or have permission to monitor, using the stable ID `portfolio`:
 
 ```js
 export const targets = [
-  {id: 'my-portfolio', name: 'My portfolio', url: 'https://example.com/'},
+  {id: 'portfolio', name: 'My portfolio', url: 'https://your-owned-domain.com/'},
 ];
 ```
 
@@ -88,7 +140,7 @@ Visitors fetch one small precomputed snapshot per minute while the tab is visibl
 - First comparable HTTP 5xx or transport error: suspected endpoint issue. Retry at the next one-minute opportunity; third consecutive comparable failure opens one incident. Repeated HTTP 5xx becomes **endpoint failure**, not a confirmed global outage. Repeated transport failures remain suspected. Mixed failure types restart the streak.
 - Degraded and open incidents retry every 2 minutes; restricted 401/403/429 checks every 30 minutes. Recovery requires two consecutive reachable non-slow responses once an independent incident is open. Redirects are separately labeled and not followed.
 - 404/other client errors and unknown responses are not global downtime. DNS, timeout and TLS errors are insufficient evidence. Provider outages use the provider's published indicator, and provider incident resolution requires a healthy valid feed. Failed feed requests preserve last-known details while marking the source Unknown.
-- Sampled availability = reachable valid HTTP observations / valid observations. 2xx/3xx count reachable; HTTP 5xx is a valid failed response. Network uncertainty and restricted access are excluded. This is not an SLA or exact downtime measurement. The overview sums the current and previous 23 UTC hour buckets; the current bucket is partial. Aggregated history records validity and latency sum/count/min/max.
+- Sampled availability = reachable valid HTTP observations / valid observations. 2xx/3xx count reachable; HTTP 5xx is a valid failed response. Network uncertainty and restricted access are excluded. This is not an SLA or exact downtime measurement. The scheduled monitor summary sums the current and previous 23 UTC hour buckets; the current bucket is partial. Aggregated history records validity and latency sum/count/min/max.
 - Schedule coverage is observed checks / (observed + elapsed due intervals discovered at check time). It is an estimate, not an independent scheduler SLA. An outage that occurs between checks may be missed. The heartbeat detects missed progress after three minutes; late targets and stale provider feeds show Unknown. API failure also makes visible statuses Unknown. Old percentages and timestamps are historical, not current health.
 - A single geographic probe cannot prove a global outage; no secondary probe is implemented. A provider-reported incident is explicitly attributed to its provider.
 - Browser sandbox uses the same classification/transition logic in memory; run HTTP 500 three times then healthy twice. It is a **simulation**, does not make actual network requests, and never writes real incidents/logs. Reset clears only the browser simulation.
@@ -148,7 +200,7 @@ Review `cloud/targets.mjs`. Confirm your trusted URLs and Free plan. Then:
 npx wrangler deploy --config cloud/wrangler.monitor.toml
 ```
 
-This Worker has no public workers.dev endpoint or preview URL and only a scheduled handler. The config registers a one-minute Cron Trigger. Wait for scheduled execution/trigger propagation, then inspect Cloudflare dashboard logs/metrics and D1 data. If it fails due to CPU limits, reduce the batch sizes in core.mjs AND the matching SQL LIMITs in monitor.mjs (then test/redeploy). Start with the included target plus providers, not 20.
+This Worker has no public workers.dev endpoint or preview URL and only a scheduled handler. The config registers a one-minute Cron Trigger. Wait for scheduled execution/trigger propagation, then inspect Cloudflare dashboard logs/metrics and D1 data. If it fails due to CPU limits, reduce the batch sizes in core.mjs AND the matching SQL LIMITs in monitor.mjs (then test/redeploy). Start with the six providers and zero independent targets, or one approved portfolio endpoint later, not 20.
 
 ### D. Pages project and API Worker
 
